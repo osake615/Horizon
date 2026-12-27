@@ -28,8 +28,7 @@
     }
   },
   "display": {
-    "icon_style": "emoji",
-    "languages": ["zh"]
+    "icon_style": "emoji"
   },
   "email": {
     "enabled": false,
