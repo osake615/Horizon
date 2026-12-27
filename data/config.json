@@ -7,7 +7,8 @@
     "max_tokens": 4096,
     "throttle_sec": 10,
     "analysis_concurrency": 1,
-    "enrichment_concurrency": 1
+    "enrichment_concurrency": 1,
+    "languages": ["zh"]
   },
   "processing": {
     "profiles_dir": "profiles",
