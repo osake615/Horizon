@@ -16,7 +16,7 @@ from rich.progress import (
     TaskID,
     TextColumn,
 )
-from tenacity import retry, retry_if_exception_type, retry_if_not_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception_type, retry_if_not_exception_type, stop_after_attempt
 
 from .client import AIClient
 from .errors import AIProviderUnavailableError
@@ -29,7 +29,7 @@ from .prompting.enrichment import (
     tool_planning_prompt,
     tool_results_text,
 )
-from .utils import gather_ai_tasks, parse_json_response
+from .utils import gather_ai_tasks, parse_json_response, wait_for_ai_retry
 from ..models import ArtifactSource, ContentArtifact, ContentBlock, ContentItem
 from ..processing.profiles import LoadedProfile, ProfileBlock, ProfileRegistry
 from ..processing.tools import ToolRegistry, ToolResult
@@ -121,7 +121,7 @@ class ContentEnricher:
 
     @retry(
         retry=retry_if_exception_type(Exception) & retry_if_not_exception_type(AIProviderUnavailableError),
-        stop=stop_after_attempt(3), wait=wait_exponential(min=2, max=10), reraise=True,
+        stop=stop_after_attempt(3), wait=wait_for_ai_retry, reraise=True,
     )
     async def _complete(self, **kwargs: Any) -> str:
         return await self.client.complete(**kwargs)

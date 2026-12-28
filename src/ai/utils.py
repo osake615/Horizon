@@ -2,7 +2,43 @@
 
 import asyncio
 import json
+import re
 from typing import Optional
+
+from tenacity import wait_exponential
+
+
+_RETRY_AFTER_RE = re.compile(r"retry in (\d+(?:\.\d+)?)s", re.IGNORECASE)
+_DEFAULT_BACKOFF = wait_exponential(min=2, max=10)
+
+
+def is_rate_limit_error(exc: Optional[BaseException]) -> bool:
+    """Return whether an exception indicates an HTTP 429 / rate-limit condition."""
+    if exc is None:
+        return False
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if status == 429:
+        return True
+    msg = str(exc).lower()
+    return (
+        "429" in msg
+        or "rate limit" in msg
+        or "resource_exhausted" in msg
+        or "too many requests" in msg
+    )
+
+
+def wait_for_ai_retry(retry_state) -> float:
+    """Use longer backoff for 429 rate-limit errors while keeping standard backoff otherwise."""
+    outcome = getattr(retry_state, "outcome", None)
+    exc = outcome.exception() if outcome is not None and outcome.failed else None
+    if is_rate_limit_error(exc):
+        match = _RETRY_AFTER_RE.search(str(exc))
+        if match:
+            return min(max(float(match.group(1)) + 1.0, 15.0), 65.0)
+        attempt = max(getattr(retry_state, "attempt_number", 1), 1)
+        return min(20.0 * attempt, 60.0)
+    return float(_DEFAULT_BACKOFF(retry_state))
 
 
 async def gather_ai_tasks(coros):
