@@ -1,19 +1,41 @@
 {
   "ai": {
-    "provider": "gemini",
-    "model": "gemini-3.5-flash-lite",
-    "api_key_env": "G",
+    "models": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "api_key_env": "G"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash-lite",
+        "api_key_env": "G"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash",
+        "api_key_env": "G"
+      }
+    ],
     "temperature": 0.3,
     "max_tokens": 4096,
-    "throttle_sec": 10,
+    "throttle_sec": 5.0,
     "analysis_concurrency": 1,
     "enrichment_concurrency": 1,
     "languages": ["zh"]
   },
   "processing": {
     "profiles_dir": "profiles",
-    "default_profile": "finance-news",
+    "default_profile": "crypto-macro",
     "profile_settings": {
+      "crypto-macro": {
+        "threshold": 6.0,
+        "topic_dedup": true
+      },
+      "finance-news": {
+        "threshold": 6.0,
+        "topic_dedup": true
+      },
       "tech-news": {
         "threshold": 7.0,
         "topic_dedup": true
@@ -21,10 +43,6 @@
       "tech-blog": {
         "threshold": 6.0,
         "topic_dedup": false
-      },
-      "finance-news": {
-        "threshold": 6.5,
-        "topic_dedup": true
       }
     }
   },
@@ -66,6 +84,22 @@
     },
     "rss": [
       {
+        "name": "CoinDesk",
+        "url": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+        "enabled": true,
+        "category": "crypto",
+        "profile": "crypto-macro",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "CNBC Finance",
+        "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
+        "enabled": true,
+        "category": "finance",
+        "profile": "finance-news",
+        "content_extractor": "trafilatura"
+      },
+      {
         "name": "Simon Willison",
         "url": "https://simonwillison.net/atom/everything/",
         "enabled": true,
@@ -89,14 +123,6 @@
         "content_extractor": "trafilatura"
       },
       {
-        "name": "CNBC Finance",
-        "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
-        "enabled": true,
-        "category": "finance",
-        "profile": "finance-news",
-        "content_extractor": "trafilatura"
-      },
-      {
         "name": "NVIDIA CUDA Technical Blog",
         "url": "https://developer.nvidia.com/blog/tag/cuda/feed/",
         "enabled": false,
@@ -105,33 +131,33 @@
         "content_extractor": "trafilatura"
       },
       {
-        "name": "LWN.net (subscriber full-text)",
-        "url": "https://lwn.net/headlines/full_text?key=${LWN_KEY}",
+        "name": "LWN.net",
+        "url": "https://lwn.net/headlines/rss",
         "enabled": false,
         "category": "linux",
         "profile": "tech-news"
       }
     ],
     "reddit": {
-      "enabled": false,
+      "enabled": true,
       "subreddits": [
         {
           "subreddit": "Bitcoin",
           "enabled": true,
           "sort": "hot",
           "time_filter": "day",
-          "fetch_limit": 10,
-          "min_score": 50,
-          "profile": "finance-news"
+          "fetch_limit": 8,
+          "min_score": 80,
+          "profile": "crypto-macro"
         },
         {
           "subreddit": "CryptoCurrency",
           "enabled": true,
           "sort": "hot",
           "time_filter": "day",
-          "fetch_limit": 10,
-          "min_score": 50,
-          "profile": "finance-news"
+          "fetch_limit": 8,
+          "min_score": 80,
+          "profile": "crypto-macro"
         },
         {
           "subreddit": "MachineLearning",
@@ -180,7 +206,7 @@
           "channel": "zaihuapd",
           "enabled": true,
           "fetch_limit": 20,
-          "profile": ["tech-news"]
+          "profile": "tech-news"
         }
       ]
     },
@@ -208,23 +234,41 @@
       "country": "US",
       "ceid": null,
       "max_results": 10,
-      "category": "finance",
-      "profile": "finance-news"
+      "category": "crypto-macro",
+      "profile": "crypto-macro"
     }
   },
   "collection": {
     "time_window_hours": 24
   },
   "digest": {
-    "max_items": 20,
+    "max_items": 18,
+    "group_by": "profile",
     "profile_order": [
+      "crypto-macro",
       "finance-news",
       "tech-news",
       "tech-blog"
     ],
-    "category_groups": {},
+    "category_groups": {
+      "crypto_macro": {
+        "name": "加密与贵金属市场",
+        "limit": 7,
+        "categories": ["crypto-macro"]
+      },
+      "finance": {
+        "name": "财经新闻",
+        "limit": 5,
+        "categories": ["finance-news"]
+      },
+      "tech": {
+        "name": "科技与技术长文",
+        "limit": 9,
+        "categories": ["tech-news", "tech-blog"]
+      }
+    },
     "default_group": "other",
-    "default_group_limit": null
+    "default_group_limit": 3
   },
   "webhook": {
     "enabled": false,
@@ -234,39 +278,8 @@
     "platform": "generic",
     "layout": "markdown",
     "fallback_layout": "markdown",
-    "languages": null,
-    "request_body": {
-      "msg_type": "interactive",
-      "card": {
-        "schema": "2.0",
-        "config": {
-          "wide_screen_mode": true
-        },
-        "header": {
-          "title": {
-            "tag": "plain_text",
-            "content": "#{message_title}"
-          },
-          "template": "blue"
-        },
-        "body": {
-          "elements": [
-            {
-              "tag": "markdown",
-              "content": "Horizon生成结果: #{result}\nHorizon日报重要资讯数量: #{important_items}/#{all_items}"
-            },
-            {
-              "tag": "hr"
-            },
-            {
-              "tag": "markdown",
-              "content": "#{summary}"
-            }
-          ]
-        }
-      }
-    },
-    "headers": ""
+    "languages": ["zh"],
+    "published_url": "https://osake615.github.io/Horizon/"
   },
   "wechat": {
     "enabled": false,

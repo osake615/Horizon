@@ -2,15 +2,17 @@ name: Daily Horizon Summary
 
 on:
   schedule:
-    # GitHub scheduled workflows use UTC. 23:00 UTC is 07:00 Asia/Shanghai (Macau)
-    - cron: '0 23 * * *'
+    # GitHub scheduled workflows use UTC. 00:05 UTC is 08:05 Asia/Macau (Asia/Shanghai),
+    # aligning the UTC digest date with the local morning date and avoiding top-of-hour queue spikes.
+    - cron: '5 0 * * *'
   workflow_dispatch:      # Allow manual trigger
 
 jobs:
   daily-summary:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
-      contents: write  # Needed to commit changes
+      contents: write  # Needed to deploy to gh-pages
 
     steps:
       - name: Checkout code
@@ -29,6 +31,41 @@ jobs:
       - name: Install dependencies
         run: uv sync
 
+      - name: Restore recent summaries from gh-pages for history_search
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch --depth=1 origin gh-pages
+            python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+
+          out_dir = Path("data/summaries")
+          out_dir.mkdir(parents=True, exist_ok=True)
+          names = subprocess.check_output(
+              ["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", "_posts"],
+              text=True,
+          ).splitlines()
+          pat = re.compile(r"^_posts/(\d{4}-\d{2}-\d{2})-summary-([a-zA-Z0-9_-]+)\.md$")
+          matched = [m for line in sorted(names) if (m := pat.match(line))][-60:]
+          for m in matched:
+              day, lang = m.group(1), m.group(2)
+              raw = subprocess.check_output(
+                  ["git", "show", f"FETCH_HEAD:{m.group(0)}"],
+                  text=True,
+              )
+              if raw.startswith("---\n"):
+                  _, _, raw = raw[4:].partition("\n---\n")
+              raw = raw.strip()
+              if raw.startswith("{% raw %}"):
+                  raw = raw[len("{% raw %}"):].strip()
+              if raw.endswith("{% endraw %}"):
+                  raw = raw[:-len("{% endraw %}")].strip()
+              (out_dir / f"horizon-{day}-{lang}.md").write_text(raw + "\n", encoding="utf-8")
+          print(f"Restored {len(matched)} archived summaries into {out_dir}")
+          PY
+          fi
+
       - name: Run Horizon
         env:
           # Map secrets to environment variables expected by config.json
@@ -42,7 +79,7 @@ jobs:
         run: uv run horizon --hours 24
 
       - name: Set current date as environment variable
-        run: echo "DATE=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
+        run: echo "DATE=$(date -u +'%Y-%m-%d')" >> $GITHUB_ENV
 
       - name: Prepare monthly language indexes
         run: bash scripts/pages-language-index.sh --include-published

@@ -1,7 +1,9 @@
 """AI client abstraction supporting multiple providers."""
 
+import asyncio
 import os
 import re
+import time
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 import httpx
@@ -142,8 +144,46 @@ def _chat_response_text(response: Any) -> str:
     return response.choices[0].message.content or ""
 
 
+_monotonic = time.monotonic
+_async_sleep = asyncio.sleep
+
+
+class AsyncRateLimiter:
+    """Enforce a minimum interval between AI API requests across all pipeline stages."""
+
+    def __init__(self, min_interval_sec: float = 0.0):
+        self.min_interval = max(float(min_interval_sec or 0.0), 0.0)
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._lock: Optional[asyncio.Lock] = None
+        self._last_request_at: Optional[float] = None
+
+    def _get_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._lock is None or self._loop is not loop:
+            self._loop = loop
+            self._lock = asyncio.Lock()
+        return self._lock
+
+    async def acquire(self) -> None:
+        if self.min_interval <= 0:
+            return
+        async with self._get_lock():
+            now = _monotonic()
+            if self._last_request_at is not None:
+                remaining = self.min_interval - (now - self._last_request_at)
+                if remaining > 0:
+                    await _async_sleep(remaining)
+            self._last_request_at = _monotonic()
+
+
 class AIClient(ABC):
     """Abstract base class for AI clients."""
+
+    _rate_limiter: Optional[AsyncRateLimiter] = None
+
+    async def _acquire_rate_limit(self) -> None:
+        if self._rate_limiter is not None:
+            await self._rate_limiter.acquire()
 
     @abstractmethod
     async def complete(
@@ -224,12 +264,14 @@ class AnthropicClient(AIClient):
             "extra_body": extra_body,
         }
         try:
+            await self._acquire_rate_limit()
             message = await self.client.messages.create(**request_kwargs)
         except AnthropicBadRequestError as exc:
             if "temperature" not in extra_body or not _is_temperature_unsupported(str(exc)):
                 raise
             self._supports_temperature = False
             extra_body.pop("temperature")
+            await self._acquire_rate_limit()
             message = await self.client.messages.create(**request_kwargs)
         usage = getattr(message, "usage", None)
         if usage is not None:
@@ -355,6 +397,7 @@ class _OpenAIChatClient(AIClient):
             request_kwargs["extra_body"] = _chat_extra_body(
                 self.config.extra_body, include_temperature, use_max_completion_tokens,
             )
+        await self._acquire_rate_limit()
         return await self.client.chat.completions.create(**request_kwargs)
 
 
@@ -460,6 +503,7 @@ class GeminiClient(AIClient):
         temperature = self.temperature if temperature is None else temperature
         max_tokens = self.max_tokens if max_tokens is None else max_tokens
 
+        await self._acquire_rate_limit()
         response = await self.client.aio.models.generate_content(
             model=self.model,
             contents=user,
@@ -589,6 +633,7 @@ class LiteLLMClient(AIClient):
             request_kwargs.update(
                 _chat_extra_body(self.config.extra_body, self._supports_temperature, False)
             )
+        await self._acquire_rate_limit()
         return await self._litellm.acompletion(**request_kwargs)
 
 
@@ -602,18 +647,18 @@ def _create_single_client(config: AIConfig) -> AIClient:
     """Create a single AI client instance."""
     if config.provider == AIProvider.OPENAI_CHATGPT:
         from .chatgpt import ChatGPTClient
-        return ChatGPTClient(config)
-    if (
+        client: AIClient = ChatGPTClient(config)
+    elif (
         config.provider == AIProvider.ANTHROPIC
         or _uses_anthropic_compatible_api(config)
     ):
-        return AnthropicClient(config)
+        client = AnthropicClient(config)
     elif config.provider == AIProvider.AZURE:
-        return AzureOpenAIClient(config)
+        client = AzureOpenAIClient(config)
     elif config.provider == AIProvider.GEMINI:
-        return GeminiClient(config)
+        client = GeminiClient(config)
     elif config.provider == AIProvider.LITELLM:
-        return LiteLLMClient(config)
+        client = LiteLLMClient(config)
     elif config.provider in {
         AIProvider.OPENAI,
         AIProvider.ALI,
@@ -623,9 +668,13 @@ def _create_single_client(config: AIConfig) -> AIClient:
         AIProvider.ATLASCLOUD,
         AIProvider.OLLAMA,
     }:
-        return OpenAIClient(config)
+        client = OpenAIClient(config)
     else:
         raise ValueError(f"Unsupported AI provider: {config.provider}")
+
+    if config.throttle_sec > 0:
+        client._rate_limiter = AsyncRateLimiter(config.throttle_sec)
+    return client
 
 
 class ChainedAIClient(AIClient):
@@ -648,6 +697,8 @@ class ChainedAIClient(AIClient):
         self.configs = configs
         self._client_factory = client_factory or _create_single_client
         self._client_cache: Dict[int, AIClient] = {}
+        throttle_sec = configs[0].throttle_sec if configs else 0.0
+        self._shared_rate_limiter = AsyncRateLimiter(throttle_sec) if throttle_sec > 0 else None
         # Allow tests to inject pre-built clients directly
         if clients is not None:
             for idx, client in enumerate(clients):
@@ -656,7 +707,10 @@ class ChainedAIClient(AIClient):
     def _get_client(self, index: int) -> AIClient:
         if index not in self._client_cache:
             self._client_cache[index] = self._client_factory(self.configs[index])
-        return self._client_cache[index]
+        client = self._client_cache[index]
+        if self._shared_rate_limiter is not None and isinstance(client, AIClient):
+            client._rate_limiter = self._shared_rate_limiter
+        return client
 
     async def complete(
         self,
