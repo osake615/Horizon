@@ -16,7 +16,7 @@
   switcher: 选择语言
   feed: feed-zh.xml
   home:
-    intro: "欢迎来到 [Horizon](https://github.com/thysrael/Horizon)，一个 AI 驱动的信息聚合系统。"
+    intro: "欢迎来到 [Horizon](https://github.com/osake615/Horizon)，专属于你的 AI 加密、财经与科技资讯雷达。"
     docs: 文档
     digest: 每日速递
     subscribe: 订阅中文
@@ -37,7 +37,7 @@
   switcher: Language
   feed: feed-en.xml
   home:
-    intro: "Welcome to [Horizon](https://github.com/thysrael/Horizon), an AI-driven information aggregation system."
+    intro: "Welcome to [Horizon](https://github.com/osake615/Horizon), an AI-driven information aggregation system."
     docs: Documentation
     digest: Daily Digest
     subscribe: Subscribe English
@@ -58,7 +58,7 @@
   switcher: اللغة
   feed: feed-ar.xml
   home:
-    intro: "مرحباً بك في [Horizon](https://github.com/thysrael/Horizon)، وهو نظام يستعين بالذكاء الاصطناعي ليجمع لك المعلومات."
+    intro: "مرحباً بك في [Horizon](https://github.com/osake615/Horizon)، وهو نظام يستعين بالذكاء الاصطناعي ليجمع لك المعلومات."
     docs: أدلة الاستخدام (بالإنجليزية فقط)
     digest: النشرة اليومية
     subscribe: اشترك بالعربية

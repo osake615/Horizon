@@ -11,6 +11,7 @@
 <meta name="horizon-lang-index" content="{{ index_page.url | default: '/lang-index.json' | relative_url }}">
 {% endif %}
 <link rel="stylesheet" href="{{ '/assets/css/horizon.css' | relative_url }}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 <style>
 .rss-icon{opacity:.6;color:inherit;margin-inline-start:12px;vertical-align:middle;text-decoration:none;transition:all .2s}
 .rss-icon:hover{opacity:1;color:#f26522}
@@ -18,3 +19,5 @@
 @media(prefers-color-scheme:dark){body{background:#1a1726!important;color:#e8e4f0!important}}
 </style>
 <script src="{{ '/assets/js/horizon.js' | relative_url }}" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous" onload="(function(){var root=document.querySelector('.main-content');if(!root||typeof renderMathInElement!=='function')return;var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);var nodes=[],n;while((n=walker.nextNode()))nodes.push(n);nodes.forEach(function(t){var p=t.parentElement;if(!p||/^(CODE|PRE|SCRIPT|STYLE|A)$/.test(p.tagName))return;if(t.nodeValue.indexOf('$')===-1)return;var next=t.nodeValue.replace(/\$([^$\n]{1,80})\$/g,function(m,expr){if(!/[\^_\\]/.test(expr)||/^\d[\d,.]*\s/.test(expr))return m;return '\\('+expr.replace(/\\([{}^_])/g,'$1')+'\\)';});if(next!==t.nodeValue)t.nodeValue=next;});renderMathInElement(root,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});})();"></script>
