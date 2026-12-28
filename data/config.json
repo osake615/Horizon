@@ -8,12 +8,7 @@
       },
       {
         "provider": "gemini",
-        "model": "gemini-2.5-flash-lite",
-        "api_key_env": "G"
-      },
-      {
-        "provider": "gemini",
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.6-flash",
         "api_key_env": "G"
       }
     ],
@@ -88,8 +83,21 @@
         "url": "https://www.coindesk.com/arc/outboundfeeds/rss/",
         "enabled": true,
         "category": "crypto",
-        "profile": "crypto-macro",
-        "content_extractor": "trafilatura"
+        "profile": "crypto-macro"
+      },
+      {
+        "name": "Cointelegraph",
+        "url": "https://cointelegraph.com/rss",
+        "enabled": true,
+        "category": "crypto",
+        "profile": "crypto-macro"
+      },
+      {
+        "name": "Decrypt",
+        "url": "https://decrypt.co/feed",
+        "enabled": true,
+        "category": "crypto",
+        "profile": "crypto-macro"
       },
       {
         "name": "CNBC Finance",
@@ -139,7 +147,7 @@
       }
     ],
     "reddit": {
-      "enabled": true,
+      "enabled": false,
       "subreddits": [
         {
           "subreddit": "Bitcoin",
